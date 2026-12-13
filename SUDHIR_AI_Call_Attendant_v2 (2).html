@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10243a"><title>SUDHIR AI Call Attendant v2</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;color:#142235;background:#f3f6fa}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:720px;margin:auto;padding:18px}
+header{background:#10243a;color:white;padding:22px;border-radius:18px}h1{margin:0 0 5px;font-size:25px}header p{margin:0;color:#d7e4f2}
+.card{background:white;border:1px solid #dce4ee;border-radius:16px;padding:16px;margin-top:14px;box-shadow:0 3px 12px #172b4410}
+.status{display:flex;align-items:center;gap:9px;font-weight:650}.dot{width:10px;height:10px;border-radius:50%;background:#d69b24}
+button,select,input{font:inherit}button{border:0;border-radius:12px;padding:13px 15px;background:#155eef;color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#eaf0f8;color:#17324f}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1;min-width:130px}
+label{display:block;font-weight:600;margin:12px 0 6px}select,input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white}
+small,.muted{color:#64748b}.chat{min-height:110px;max-height:280px;overflow:auto;background:#f8fafc;border-radius:12px;padding:12px}
+.msg{padding:9px 11px;border-radius:12px;margin:7px 0;max-width:95%;white-space:pre-wrap}.ai{background:#e8f1ff}.caller{background:#eaf7ee;margin-left:auto}
+.notice{background:#fff7e6;border:1px solid #f2d18c;padding:12px;border-radius:12px;line-height:1.45}
+</style></head>
+<body><div class="wrap">
+<header><h1>🎙️ SUDHIR AI</h1><p>Personal Voice Assistant · Hindi + English · Voice selection fixed</p></header>
+<section class="card">
+<div class="status"><span class="dot" id="dot"></span><span id="status">Assistant तैयार है</span></div>
+<p class="muted">पहले भाषा चुनें, फिर उपलब्ध उसी भाषा की आवाज चुनें। अगर फोन में पुरुष आवाज उपलब्ध नहीं है तो Chrome दूसरी उपलब्ध आवाज इस्तेमाल करेगा।</p>
+<label for="lang">बातचीत की भाषा</label><select id="lang"><option value="hi-IN">हिंदी</option><option value="en-IN">English (India)</option></select>
+<label for="voice">बोलने की आवाज</label><select id="voice"><option value="">फोन की डिफॉल्ट आवाज</option></select>
+<div class="actions"><button id="start">🎤 बात शुरू करें</button><button class="secondary" id="stop">रोकें</button></div>
+</section>
+<section class="card"><h3>बातचीत</h3><div class="chat" id="chat"><div class="msg ai">नमस्कार! मैं सुधीर जी का AI Personal Assistant हूँ। आप किस बारे में बात करना चाहते हैं?</div></div>
+<div class="actions"><button class="secondary" id="greet">Greeting सुनें</button><button class="secondary" id="clear">बातचीत साफ करें</button></div></section>
+<section class="card"><h3>कॉलर संदेश नोट</h3><label for="caller">कॉलर का नाम / नंबर (वैकल्पिक)</label><input id="caller" placeholder="नाम या फोन नंबर लिखें">
+<label for="summary">संदेश</label><input id="summary" placeholder="कॉलर क्या बताना चाहता है?"><div class="actions"><button id="save">संदेश सेव करें</button></div><p class="muted" id="saved"></p></section>
+<section class="card"><div class="notice"><b>महत्वपूर्ण:</b> यह मोबाइल पर चलने वाला टेस्ट प्रोटोटाइप है। यह असली Airtel incoming call अपने-आप नहीं उठा सकता। वास्तविक कॉल के लिए Airtel call forwarding और फोन कॉल ऑडियो से जुड़ने वाला telephony gateway जरूरी है।</div></section>
+</div>
+<script>
+const $=id=>document.getElementById(id);let recognition=null;
+function add(t,w='ai'){let d=document.createElement('div');d.className='msg '+w;d.textContent=t;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight}
+function voices(){return ('speechSynthesis'in window)?speechSynthesis.getVoices():[]}
+function refreshVoices(){
+ const lang=$('lang').value, prefix=lang.slice(0,2), list=voices();
+ const sel=$('voice'), old=sel.value;sel.innerHTML='';
+ const relevant=list.filter(v=>v.lang.toLowerCase().startsWith(prefix));
+ const pool=relevant.length?relevant:list;
+ if(!pool.length){let o=document.createElement('option');o.value='';o.textContent='फोन की डिफॉल्ट आवाज';sel.appendChild(o);return}
+ pool.forEach(v=>{let o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o)});
+ if(pool.some(v=>v.name===old))sel.value=old;
+}
+function speak(t){
+ if(!('speechSynthesis'in window)){add('इस ब्राउज़र में आवाज़ सुविधा उपलब्ध नहीं है।');return}
+ speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang=$('lang').value;
+ const chosen=voices().find(v=>v.name===$('voice').value);
+ if(chosen){u.voice=chosen;u.lang=chosen.lang}
+ u.rate=.94;speechSynthesis.speak(u);
+}
+function reply(t){
+ let x=t.toLowerCase(),r;
+ if(/नाम|name/.test(x))r='कृपया अपना नाम बताइए।';
+ else if(/काम|कारण|purpose|बात/.test(x))r='जी, बताइए आपको किस विषय में सहायता चाहिए? मैं आपका संदेश सुधीर जी तक पहुँचा दूँगा।';
+ else if(/सुधीर|sudhir/.test(x))r='सुधीर जी अभी उपलब्ध नहीं हैं। कृपया अपना संदेश बताइए।';
+ else r='जी, आपकी बात समझने की कोशिश कर रहा हूँ। कृपया अपना नाम और संदेश थोड़ा स्पष्ट बताइए।';
+ add(r);speak(r);
+}
+$('lang').onchange=refreshVoices;
+$('start').onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$('status').textContent='Speech Recognition उपलब्ध नहीं है। Chrome में खोलें।';return}
+ recognition=new SR();recognition.lang=$('lang').value;recognition.interimResults=false;recognition.continuous=false;
+ recognition.onstart=()=>{$('status').textContent='सुन रहा हूँ…';$('dot').style.background='#16a34a'};
+ recognition.onresult=e=>{let t=e.results[0][0].transcript;add(t,'caller');reply(t)};
+ recognition.onerror=e=>$('status').textContent='माइक त्रुटि: '+e.error;
+ recognition.onend=()=>{$('status').textContent='Assistant तैयार है';$('dot').style.background='#d69b24'};
+ try{recognition.start()}catch(e){$('status').textContent='माइक शुरू नहीं हो पाया: '+e.message}
+};
+$('stop').onclick=()=>{if(recognition)recognition.stop();if('speechSynthesis'in window)speechSynthesis.cancel();$('status').textContent='रोक दिया गया'};
+$('greet').onclick=()=>speak('नमस्कार! मैं सुधीर जी का AI Personal Assistant बोल रहा हूँ। कृपया अपना नाम और फोन करने का कारण बताइए।');
+$('clear').onclick=()=>{$('chat').innerHTML='';add('बातचीत साफ कर दी गई।')};
+$('save').onclick=()=>{let item={caller:$('caller').value,summary:$('summary').value,at:new Date().toLocaleString()};if(!item.summary.trim()){$('saved').textContent='कृपया पहले संदेश लिखें।';return}let a=JSON.parse(localStorage.getItem('sudhir_ai_notes')||'[]');a.push(item);localStorage.setItem('sudhir_ai_notes',JSON.stringify(a));$('saved').textContent='संदेश इस फोन के ब्राउज़र में सेव हो गया।';$('caller').value='';$('summary').value=''};
+if('speechSynthesis'in window){refreshVoices();speechSynthesis.onvoiceschanged=refreshVoices}
+</script></body></html>
