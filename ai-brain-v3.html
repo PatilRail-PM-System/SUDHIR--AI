@@ -1,0 +1,180 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101b35">
+<title>SUDHIR AI BRAIN V3</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2fa;color:#18243b;font-family:Arial,sans-serif}
+header{background:#101b35;color:white;padding:22px 18px}
+header h2{margin:0 0 7px}
+header p{margin:0;color:#cbd5e1}
+.wrap{max-width:720px;margin:auto;padding:15px}
+.card{background:white;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 3px 12px #172b4410}
+.status{color:#16834b;font-weight:bold}
+#chat{height:48vh;min-height:280px;overflow-y:auto}
+.msg{padding:12px;margin:9px 0;border-radius:12px;line-height:1.5;white-space:pre-wrap}
+.user{background:#dceafe;margin-left:35px}
+.ai{background:#f0f3f8;margin-right:25px}
+textarea{width:100%;height:75px;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font-size:16px;resize:vertical}
+button{border:0;border-radius:11px;padding:13px 16px;background:#155eef;color:white;font-size:15px;font-weight:bold;margin:4px;cursor:pointer}
+button:disabled{opacity:.5}
+.secondary{background:#e5eaf2;color:#172b44}
+.row{display:flex;flex-wrap:wrap;align-items:center}
+.row button{flex:1}
+small{color:#64748b}
+</style>
+</head>
+<body>
+<header>
+<h2>🧠 SUDHIR AI BRAIN V3</h2>
+<p>Your Personal Hindi AI Assistant</p>
+</header>
+<div class="wrap">
+<div class="card">
+<div class="status" id="status">● AI Interface Ready</div>
+<small>Gemini AI connection will be tested through your secure Cloudflare Worker.</small>
+</div>
+<div class="card">
+<div id="chat">
+<div class="msg ai">नमस्ते! मैं SUDHIR AI BRAIN हूँ। मुझे बताइए, मैं आपकी क्या मदद करूँ?</div>
+</div>
+</div>
+<div class="card">
+<textarea id="question" placeholder="यहाँ अपना सवाल लिखें या माइक्रोफोन दबाकर बोलें..."></textarea>
+<div class="row">
+<button id="send" onclick="sendMessage()">➤ Send</button>
+<button class="secondary" onclick="startVoice()">🎙 बोलें</button>
+<button class="secondary" onclick="stopVoice()">■ Stop</button>
+</div>
+<div class="row">
+<button class="secondary" onclick="toggleSpeech()">🔊 Voice ON/OFF</button>
+<button class="secondary" onclick="clearChat()">Clear Chat</button>
+</div>
+<small id="voiceStatus">Voice: Ready</small>
+</div>
+<div class="card">
+<b>System Information</b>
+<p>Assistant: SUDHIR AI BRAIN</p>
+<p>Version: 3.0</p>
+<p>Language: Hindi / English</p>
+<p id="connection">Connection: Waiting for test</p>
+</div>
+</div>
+<script>
+const API_URL="https://sudhir-ai-brain.gautam708161.workers.dev/chat";
+let history=[];
+let voiceEnabled=true;
+let recognition=null;
+
+const chat=document.getElementById("chat");
+const statusEl=document.getElementById("status");
+
+function addMessage(text,type){
+ const div=document.createElement("div");
+ div.className="msg "+type;
+ div.textContent=text;
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+}
+
+function toggleSpeech(){
+ voiceEnabled=!voiceEnabled;
+ document.getElementById("voiceStatus").textContent=
+ "Voice: "+(voiceEnabled?"ON":"OFF");
+}
+
+function speak(text){
+ if(!voiceEnabled || !("speechSynthesis" in window))return;
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(text);
+ u.lang="hi-IN";
+ u.rate=1;
+ speechSynthesis.speak(u);
+}
+
+async function sendMessage(){
+ const box=document.getElementById("question");
+ const message=box.value.trim();
+ if(!message)return;
+
+ box.value="";
+ addMessage(message,"user");
+ document.getElementById("send").disabled=true;
+ statusEl.textContent="● AI सोच रहा है...";
+
+ try{
+  const response=await fetch(API_URL,{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message:message,history:history.slice(-10)})
+  });
+
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Server error");
+
+  const reply=data.reply||data.response||data.text;
+  if(!reply)throw new Error("AI से जवाब नहीं मिला");
+
+  addMessage(reply,"ai");
+  history.push({role:"user",content:message});
+  history.push({role:"assistant",content:reply});
+  speak(reply);
+  statusEl.textContent="● AI Online";
+  document.getElementById("connection").textContent="Connection: Connected";
+
+ }catch(error){
+  addMessage("कनेक्शन में समस्या: "+error.message,"ai");
+  statusEl.textContent="● Connection Error";
+ }finally{
+  document.getElementById("send").disabled=false;
+ }
+}
+
+function startVoice(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){
+  alert("आपके ब्राउज़र में Voice Recognition उपलब्ध नहीं है। Chrome में प्रयास करें।");
+  return;
+ }
+ recognition=new SR();
+ recognition.lang="hi-IN";
+ recognition.continuous=false;
+ recognition.interimResults=false;
+ recognition.onstart=()=>document.getElementById("voiceStatus").textContent="सुन रहा हूँ...";
+ recognition.onresult=(e)=>{
+  document.getElementById("question").value=e.results[0][0].transcript;
+  sendMessage();
+ };
+ recognition.onerror=(e)=>{
+  document.getElementById("voiceStatus").textContent="Voice Error: "+e.error;
+ };
+ recognition.onend=()=>{
+  document.getElementById("voiceStatus").textContent="Voice: Ready";
+ };
+ recognition.start();
+}
+
+function stopVoice(){
+ if(recognition)recognition.stop();
+ if("speechSynthesis" in window)speechSynthesis.cancel();
+}
+
+function clearChat(){
+ if(!confirm("क्या आप बातचीत साफ करना चाहते हैं?"))return;
+ history=[];
+ chat.innerHTML='<div class="msg ai">नमस्ते! मैं SUDHIR AI BRAIN हूँ।</div>';
+}
+
+document.getElementById("question").addEventListener("keydown",e=>{
+ if(e.key==="Enter"&&!e.shiftKey){
+  e.preventDefault();
+  sendMessage();
+ }
+});
+</script>
+</body>
+</html>
