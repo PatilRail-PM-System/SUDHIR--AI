@@ -51,14 +51,42 @@ function speak(t){
  if(chosen){u.voice=chosen;u.lang=chosen.lang}
  u.rate=.94;speechSynthesis.speak(u);
 }
-function reply(t){
- let x=t.toLowerCase(),r;
- if(/नाम|name/.test(x))r='कृपया अपना नाम बताइए।';
- else if(/काम|कारण|purpose|बात/.test(x))r='जी, बताइए आपको किस विषय में सहायता चाहिए? मैं आपका संदेश सुधीर जी तक पहुँचा दूँगा।';
- else if(/सुधीर|sudhir/.test(x))r='सुधीर जी अभी उपलब्ध नहीं हैं। कृपया अपना संदेश बताइए।';
- else r='जी, आपकी बात समझने की कोशिश कर रहा हूँ। कृपया अपना नाम और संदेश थोड़ा स्पष्ट बताइए।';
- add(r);speak(r);
+
+async function reply(t) {
+  try {
+    const res = await fetch(
+      "https://sudhir-ai-brain.gautam708161.workers.dev/",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: t
+        })
+      }
+    );
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.details || data.error || "API Error");
+    }
+
+    const answer = data.reply || data.response || data.text;
+
+    if (!answer) {
+      throw new Error("AI Reply Empty");
+    }
+
+    add(answer);
+    speak(answer);
+
+  } catch (error) {
+    add("AI से संपर्क नहीं हो पाया: " + error.message);
+  }
 }
+
 $('lang').onchange=refreshVoices;
 $('start').onclick=()=>{
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
